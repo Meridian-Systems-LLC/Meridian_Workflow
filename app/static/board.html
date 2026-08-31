@@ -5,26 +5,39 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Meridian — Work Board</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:wght@500;600&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
 
   :root {
     color-scheme: light;
-    --bg: #F6F6F7;
+    --ink: #1B1F22;
+    --ink-soft: #4B5459;
+    --paper: #F1F2EC;
+    --paper-soft: #E7E9E0;
+    --paper-line: #CDD1C6;
+    --brass: #9C7A2E;
+    --brass-deep: #7C5F22;
+    --brass-tint: #EFE6D0;
+
+    --bg: #F8F8F5;
     --surface: #FFFFFF;
-    --surface-hover: #FAFAFA;
-    --border: #E4E4E8;
-    --border-strong: #D6D6DC;
-    --text: #17171A;
-    --text-dim: #6B6F76;
-    --text-faint: #9B9DA3;
-    --accent: #111113;
-    --accent-hover: #000000;
-    --accent-soft: rgba(17, 17, 19, 0.06);
-    --danger: #D92D20;
-    --danger-soft: rgba(217, 45, 32, 0.08);
+    --surface-hover: #FAFAF7;
+    --border: #E4E5DF;
+    --border-strong: #D3D4CB;
+    --text: var(--ink);
+    --text-dim: var(--ink-soft);
+    --text-faint: #8B9092;
+    --accent: var(--brass);
+    --accent-hover: var(--brass-deep);
+    --accent-soft: var(--brass-tint);
+    --danger: #B3261E;
+    --danger-soft: #F6E4E2;
     --radius: 10px;
     --radius-sm: 6px;
+
+    --font-head: 'Fraunces', 'Georgia', serif;
+    --font-body: 'IBM Plex Sans', 'Segoe UI', sans-serif;
+    --font-mono: 'IBM Plex Mono', monospace;
   }
 
   * { box-sizing: border-box; }
@@ -32,10 +45,40 @@
   body {
     background: var(--bg);
     color: var(--text);
-    font-family: 'Inter', sans-serif;
+    font-family: var(--font-body);
+    -webkit-font-smoothing: antialiased;
   }
   a { color: inherit; }
-  .mono { font-family: 'JetBrains Mono', monospace; }
+  .mono { font-family: var(--font-mono); }
+
+  /* ── Hero ── */
+  .hero {
+    background: var(--ink);
+    padding: 20px 24px;
+  }
+  .hero-inner {
+    max-width: 1400px;
+    margin: 0 auto;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .hero-inner svg { width: 32px; height: 32px; flex-shrink: 0; }
+  .hero-word .name {
+    font-family: var(--font-head);
+    font-weight: 600;
+    font-size: 18px;
+    color: var(--paper);
+    line-height: 1;
+  }
+  .hero-word .sub {
+    font-family: var(--font-body);
+    font-weight: 500;
+    font-size: 9.5px;
+    letter-spacing: 0.28em;
+    color: var(--brass);
+    margin-top: 3px;
+  }
 
   .page {
     max-width: 1400px;
@@ -51,7 +94,7 @@
     margin-bottom: 20px;
     flex-wrap: wrap;
   }
-  .topbar h1 { font-size: 19px; font-weight: 700; letter-spacing: -0.01em; margin: 0; }
+  .topbar h1 { font-family: var(--font-head); font-size: 20px; font-weight: 600; margin: 0; }
   .topbar .sub { font-size: 12.5px; color: var(--text-faint); margin-top: 3px; }
 
   .new-card-form {
@@ -87,7 +130,7 @@
   }
   button:hover { background: var(--surface-hover); border-color: var(--text-faint); }
   button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
-  button.primary:hover { background: var(--accent-hover); }
+  button.primary:hover { background: var(--accent-hover); border-color: var(--accent-hover); }
 
   .board {
     display: grid;
@@ -109,13 +152,13 @@
   .column h2 {
     font-size: 12.5px;
     text-transform: uppercase;
-    letter-spacing: 0.04em;
+    letter-spacing: 0.06em;
     color: var(--text-dim);
     margin: 2px 4px 12px;
     display: flex;
     justify-content: space-between;
   }
-  .column h2 .count { font-family: 'JetBrains Mono', monospace; color: var(--text-faint); }
+  .column h2 .count { font-family: var(--font-mono); color: var(--text-faint); }
 
   .card {
     background: var(--surface);
@@ -169,10 +212,25 @@
 </style>
 </head>
 <body>
+<div class="hero">
+  <div class="hero-inner">
+    <svg viewBox="0 0 64 64" role="img" aria-label="Meridian Systems mark">
+      <circle cx="32" cy="32" r="30" fill="#1B1F22" stroke="#4B5459" stroke-width="1"/>
+      <circle cx="32" cy="32" r="26" fill="none" stroke="#F1F2EC" stroke-width="0.75" stroke-dasharray="0.5 4" opacity="0.5"/>
+      <path d="M32,8 L39.07,24.93 L56,32 L39.07,39.07 L32,56 L24.93,39.07 L8,32 L24.93,24.93 Z" fill="#9C7A2E"/>
+      <circle cx="32" cy="32" r="3.2" fill="#F1F2EC"/>
+    </svg>
+    <div class="hero-word">
+      <div class="name">Meridian</div>
+      <div class="sub">SYSTEMS</div>
+    </div>
+  </div>
+</div>
+
 <div class="page">
   <div class="topbar">
     <div>
-      <h1>Meridian — Work Board</h1>
+      <h1>Work Board</h1>
       <div class="sub">New &middot; Needs refinement &middot; In progress &middot; Completed</div>
     </div>
   </div>
