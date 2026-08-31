@@ -1,0 +1,317 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Meridian — Work Board</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+
+  :root {
+    color-scheme: light;
+    --bg: #F6F6F7;
+    --surface: #FFFFFF;
+    --surface-hover: #FAFAFA;
+    --border: #E4E4E8;
+    --border-strong: #D6D6DC;
+    --text: #17171A;
+    --text-dim: #6B6F76;
+    --text-faint: #9B9DA3;
+    --accent: #111113;
+    --accent-hover: #000000;
+    --accent-soft: rgba(17, 17, 19, 0.06);
+    --danger: #D92D20;
+    --danger-soft: rgba(217, 45, 32, 0.08);
+    --radius: 10px;
+    --radius-sm: 6px;
+  }
+
+  * { box-sizing: border-box; }
+  html, body { margin: 0; min-height: 100%; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Inter', sans-serif;
+  }
+  a { color: inherit; }
+  .mono { font-family: 'JetBrains Mono', monospace; }
+
+  .page {
+    max-width: 1400px;
+    margin: 0 auto;
+    padding: 24px;
+  }
+
+  .topbar {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 20px;
+    flex-wrap: wrap;
+  }
+  .topbar h1 { font-size: 19px; font-weight: 700; letter-spacing: -0.01em; margin: 0; }
+  .topbar .sub { font-size: 12.5px; color: var(--text-faint); margin-top: 3px; }
+
+  .new-card-form {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 22px;
+    flex-wrap: wrap;
+  }
+  .new-card-form input[type="text"] {
+    flex: 1 1 260px;
+    min-width: 200px;
+  }
+  input, select, textarea {
+    font-family: inherit;
+    font-size: 13.5px;
+    color: var(--text);
+    background: var(--surface);
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-sm);
+    padding: 8px 10px;
+  }
+  textarea { resize: vertical; width: 100%; }
+  button {
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border-strong);
+    background: var(--surface);
+    color: var(--text);
+    padding: 8px 14px;
+  }
+  button:hover { background: var(--surface-hover); border-color: var(--text-faint); }
+  button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+  button.primary:hover { background: var(--accent-hover); }
+
+  .board {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(260px, 1fr));
+    gap: 16px;
+    align-items: start;
+  }
+  @media (max-width: 980px) {
+    .board { grid-template-columns: 1fr; }
+  }
+
+  .column {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 12px;
+    min-height: 120px;
+  }
+  .column h2 {
+    font-size: 12.5px;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--text-dim);
+    margin: 2px 4px 12px;
+    display: flex;
+    justify-content: space-between;
+  }
+  .column h2 .count { font-family: 'JetBrains Mono', monospace; color: var(--text-faint); }
+
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 10px 11px;
+    margin-bottom: 10px;
+    transition: border-color 120ms ease;
+  }
+  .card:hover { border-color: var(--border-strong); }
+  .card .title { font-size: 13.5px; font-weight: 600; line-height: 1.35; }
+  .card .blocker {
+    margin-top: 8px;
+    font-size: 12px;
+    color: var(--danger);
+    background: var(--danger-soft);
+    border-radius: var(--radius-sm);
+    padding: 6px 8px;
+  }
+  .card .notes {
+    margin-top: 8px;
+    font-size: 12.5px;
+    color: var(--text-dim);
+    white-space: pre-wrap;
+  }
+  .card .row {
+    display: flex;
+    gap: 6px;
+    margin-top: 9px;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+  .card select { font-size: 12px; padding: 5px 6px; flex: 1 1 auto; }
+  .card .edit-toggle, .card .del {
+    font-size: 12px;
+    padding: 5px 8px;
+    color: var(--text-dim);
+    background: transparent;
+    border-color: var(--border);
+  }
+  .card .del:hover { color: var(--danger); border-color: var(--danger); }
+  .card .edit-panel { display: none; margin-top: 9px; gap: 6px; flex-direction: column; }
+  .card .edit-panel.open { display: flex; }
+  .card .edit-panel textarea { font-size: 12.5px; min-height: 54px; }
+  .card .edit-panel input[type="text"] { font-size: 12.5px; }
+  .card .edit-panel .save { align-self: flex-end; padding: 5px 10px; font-size: 12px; }
+
+  .empty { color: var(--text-faint); font-size: 12.5px; padding: 8px 4px; }
+  .loading { color: var(--text-faint); font-size: 13px; padding: 40px 0; text-align: center; }
+
+</style>
+</head>
+<body>
+<div class="page">
+  <div class="topbar">
+    <div>
+      <h1>Meridian — Work Board</h1>
+      <div class="sub">New &middot; Needs refinement &middot; In progress &middot; Completed</div>
+    </div>
+  </div>
+
+  <form class="new-card-form" id="new-card-form">
+    <input type="text" id="new-title" placeholder="New card title..." required>
+    <button type="submit" class="primary">Add card</button>
+  </form>
+
+  <div class="board" id="board">
+    <div class="loading">Loading…</div>
+  </div>
+</div>
+
+<script>
+const COLUMNS = [
+  {key: "new", label: "New"},
+  {key: "needs_refinement", label: "Needs refinement"},
+  {key: "in_progress", label: "In progress"},
+  {key: "completed", label: "Completed"},
+];
+
+async function fetchItems() {
+  const res = await fetch("/board/items");
+  if (!res.ok) throw new Error("failed to load board items");
+  return res.json();
+}
+
+function statusOptions(current) {
+  return COLUMNS.map(c => `<option value="${c.key}" ${c.key === current ? "selected" : ""}>${c.label}</option>`).join("");
+}
+
+function escapeHtml(s) {
+  const d = document.createElement("div");
+  d.textContent = s ?? "";
+  return d.innerHTML;
+}
+
+function cardHtml(item) {
+  return `
+    <div class="card" data-id="${item.id}">
+      <div class="title">${escapeHtml(item.title)}</div>
+      ${item.blocker ? `<div class="blocker">Blocked: ${escapeHtml(item.blocker)}</div>` : ""}
+      ${item.notes ? `<div class="notes">${escapeHtml(item.notes)}</div>` : ""}
+      <div class="row">
+        <select class="status-select">${statusOptions(item.status)}</select>
+        <button type="button" class="edit-toggle">Edit</button>
+        <button type="button" class="del">Delete</button>
+      </div>
+      <div class="edit-panel">
+        <input type="text" class="edit-blocker" placeholder="Blocker (leave blank to clear)" value="${escapeHtml(item.blocker || "")}">
+        <textarea class="edit-notes" placeholder="Notes">${escapeHtml(item.notes || "")}</textarea>
+        <button type="button" class="save primary">Save</button>
+      </div>
+    </div>
+  `;
+}
+
+async function patchItem(id, body) {
+  const res = await fetch(`/board/items/${id}`, {
+    method: "PATCH",
+    headers: {"Content-Type": "application/json"},
+    body: JSON.stringify(body),
+  });
+  if (!res.ok) throw new Error("update failed");
+}
+
+async function deleteItem(id) {
+  const res = await fetch(`/board/items/${id}`, {method: "DELETE"});
+  if (!res.ok) throw new Error("delete failed");
+}
+
+function wireCard(el, item) {
+  el.querySelector(".status-select").addEventListener("change", async (e) => {
+    await patchItem(item.id, {status: e.target.value});
+    render();
+  });
+  el.querySelector(".edit-toggle").addEventListener("click", () => {
+    el.querySelector(".edit-panel").classList.toggle("open");
+  });
+  el.querySelector(".del").addEventListener("click", async () => {
+    if (!confirm(`Delete "${item.title}"?`)) return;
+    await deleteItem(item.id);
+    render();
+  });
+  el.querySelector(".save").addEventListener("click", async () => {
+    const notes = el.querySelector(".edit-notes").value;
+    const blocker = el.querySelector(".edit-blocker").value;
+    await patchItem(item.id, {notes: notes || null, blocker: blocker || null});
+    render();
+  });
+}
+
+async function render() {
+  const boardEl = document.getElementById("board");
+  let items;
+  try {
+    items = await fetchItems();
+  } catch (e) {
+    boardEl.innerHTML = `<div class="empty">Could not load the board — is the API reachable?</div>`;
+    return;
+  }
+  boardEl.innerHTML = COLUMNS.map(col => `
+    <div class="column" data-status="${col.key}">
+      <h2>${col.label} <span class="count">${items.filter(i => i.status === col.key).length}</span></h2>
+      <div class="cards"></div>
+    </div>
+  `).join("");
+
+  for (const col of COLUMNS) {
+    const colEl = boardEl.querySelector(`.column[data-status="${col.key}"] .cards`);
+    const colItems = items.filter(i => i.status === col.key);
+    if (colItems.length === 0) {
+      colEl.innerHTML = `<div class="empty">Nothing here</div>`;
+      continue;
+    }
+    colEl.innerHTML = colItems.map(cardHtml).join("");
+    colItems.forEach(item => {
+      const el = colEl.querySelector(`.card[data-id="${item.id}"]`);
+      wireCard(el, item);
+    });
+  }
+}
+
+document.getElementById("new-card-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const titleEl = document.getElementById("new-title");
+  const title = titleEl.value.trim();
+  if (!title) return;
+  await fetch("/board/items", {
+    method: "POST",
+    headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({title, status: "new", source: "manual"}),
+  });
+  titleEl.value = "";
+  render();
+});
+
+render();
+</script>
+</body>
+</html>
