@@ -1,39 +1,39 @@
 """Meridian work board API.
 
 Standalone copy of BLECHE's board_items feature, scoped to Meridian only.
-Deterministic CRUD, no LLM calls, no per-request cost.
+Deterministic CRUD, no LLM calls. Runs on AWS Lambda (via Mangum) behind
+API Gateway, backed by DynamoDB — no server, no separate database service.
 """
 
 import os
+import uuid
+from datetime import datetime, timezone
 
+import boto3
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse
-from fastapi.staticfiles import StaticFiles
-import psycopg
+from mangum import Mangum
 from pydantic import BaseModel
 
-DATABASE_URL = os.environ.get("DATABASE_URL", "")
+TABLE_NAME = os.environ.get("TABLE_NAME", "meridian-board-items")
 STATIC_DIR = os.path.join(os.path.dirname(__file__), "static")
 
-app = FastAPI(title="Meridian Board", version="0.1.0")
-app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
+app = FastAPI(title="Meridian Board", version="0.2.0")
 
 STATUSES = {"new", "needs_refinement", "in_progress", "completed"}
-COLUMNS = ["id", "title", "status", "notes", "blocker", "priority", "source", "created_at", "updated_at", "completed_at"]
+
+_dynamodb = None
 
 
-def db():
-    if not DATABASE_URL:
-        raise HTTPException(500, "DATABASE_URL not set")
-    return psycopg.connect(DATABASE_URL)
+def table():
+    global _dynamodb
+    if _dynamodb is None:
+        _dynamodb = boto3.resource("dynamodb")
+    return _dynamodb.Table(TABLE_NAME)
 
 
-def _row_to_dict(r):
-    d = dict(zip(COLUMNS, r))
-    for k in ("created_at", "updated_at", "completed_at"):
-        if d[k] is not None:
-            d[k] = d[k].isoformat()
-    return d
+def _now():
+    return datetime.now(timezone.utc).isoformat()
 
 
 class BoardItemIn(BaseModel):
@@ -62,60 +62,69 @@ def health():
 def create_board_item(item: BoardItemIn):
     if item.status not in STATUSES:
         raise HTTPException(422, f"Unknown status: {item.status}")
-    with db() as conn, conn.cursor() as cur:
-        cur.execute(
-            "INSERT INTO board_items (title, status, notes, blocker, priority, source) "
-            "VALUES (%s, %s, %s, %s, %s, %s) RETURNING id",
-            (item.title, item.status, item.notes, item.blocker, item.priority, item.source),
-        )
-        (item_id,) = cur.fetchone()
-        conn.commit()
-    return {"id": item_id, "status": item.status}
+    now = _now()
+    row = {
+        "id": uuid.uuid4().hex,
+        "title": item.title,
+        "status": item.status,
+        "notes": item.notes,
+        "blocker": item.blocker,
+        "priority": item.priority,
+        "source": item.source,
+        "created_at": now,
+        "updated_at": now,
+        "completed_at": None,
+    }
+    row = {k: v for k, v in row.items() if v is not None}
+    table().put_item(Item=row)
+    return {"id": row["id"], "status": row["status"]}
 
 
 @app.get("/board/items")
 def list_board_items(status: str | None = None):
-    q = f"SELECT {', '.join(COLUMNS)} FROM board_items WHERE true"
-    params: list = []
+    resp = table().scan()
+    items = resp.get("Items", [])
+    while "LastEvaluatedKey" in resp:
+        resp = table().scan(ExclusiveStartKey=resp["LastEvaluatedKey"])
+        items.extend(resp.get("Items", []))
     if status:
-        q += " AND status = %s"
-        params.append(status)
-    q += " ORDER BY status, priority DESC, id"
-    with db() as conn, conn.cursor() as cur:
-        cur.execute(q, params)
-        rows = cur.fetchall()
-    return [_row_to_dict(r) for r in rows]
+        items = [i for i in items if i.get("status") == status]
+    items.sort(key=lambda i: (i.get("status", ""), -int(i.get("priority", 0)), i.get("id", "")))
+    return items
 
 
 @app.patch("/board/items/{item_id}")
-def update_board_item(item_id: int, entry: BoardItemUpdate):
+def update_board_item(item_id: str, entry: BoardItemUpdate):
     data = entry.model_dump(exclude_unset=True)
     if not data:
         raise HTTPException(422, "No fields to update")
     if "status" in data and data["status"] not in STATUSES:
         raise HTTPException(422, f"Unknown status: {data['status']}")
-    fields = [f"{key} = %s" for key in data]
-    params = list(data.values())
-    fields.append("updated_at = now()")
-    if data.get("status") == "completed":
-        fields.append("completed_at = now()")
-    with db() as conn, conn.cursor() as cur:
-        cur.execute(f"UPDATE board_items SET {', '.join(fields)} WHERE id = %s RETURNING id", [*params, item_id])
-        row = cur.fetchone()
-        conn.commit()
-    if not row:
+
+    existing = table().get_item(Key={"id": item_id}).get("Item")
+    if not existing:
         raise HTTPException(404, "No board item with that id")
+
+    data["updated_at"] = _now()
+    if data.get("status") == "completed":
+        data["completed_at"] = _now()
+
+    update_expr = "SET " + ", ".join(f"#{k} = :{k}" for k in data)
+    table().update_item(
+        Key={"id": item_id},
+        UpdateExpression=update_expr,
+        ExpressionAttributeNames={f"#{k}": k for k in data},
+        ExpressionAttributeValues={f":{k}": v for k, v in data.items()},
+    )
     return {"id": item_id, "status": "updated"}
 
 
 @app.delete("/board/items/{item_id}")
-def delete_board_item(item_id: int):
-    with db() as conn, conn.cursor() as cur:
-        cur.execute("DELETE FROM board_items WHERE id = %s RETURNING id", (item_id,))
-        row = cur.fetchone()
-        conn.commit()
-    if not row:
+def delete_board_item(item_id: str):
+    existing = table().get_item(Key={"id": item_id}).get("Item")
+    if not existing:
         raise HTTPException(404, "No board item with that id")
+    table().delete_item(Key={"id": item_id})
     return {"id": item_id, "status": "deleted"}
 
 
@@ -125,3 +134,6 @@ def board_page():
         os.path.join(STATIC_DIR, "board.html"),
         headers={"Cache-Control": "no-cache, must-revalidate"},
     )
+
+
+handler = Mangum(app)

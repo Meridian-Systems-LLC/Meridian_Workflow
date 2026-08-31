@@ -1,3 +1,9 @@
 .env
 __pycache__/
 *.pyc
+build/
+lambda.zip
+.terraform/
+*.tfstate
+*.tfstate.*
+terraform.tfvars
