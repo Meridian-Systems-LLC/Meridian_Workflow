@@ -10,23 +10,47 @@ and so it's easy to hand off if Meridian ever gets a second person on it.
 Per standing rule: no more one-off .docx plans for Meridian — actionable
 work becomes a card here instead (`POST /board/items`).
 
-## Stack
-Python 3.11+, FastAPI, Postgres. No LLM key, deterministic CRUD only —
-same free-tier pattern as BLECHE.
+**Live**: `https://ek3y5hrex4.execute-api.us-east-2.amazonaws.com/board`
 
-## Deploy (Render + Neon, $0/mo)
-1. Create a free Postgres project on neon.tech, run `db/schema.sql`
-   against it, copy the pooled connection string (with `?sslmode=require`)
-   into `.env` as `DATABASE_URL`.
-2. On render.com: New + -> Blueprint -> point at this repo (once pushed to
-   GitHub, e.g. `meridian-board` in the Meridian org) -> it reads
-   `render.yaml` -> set `DATABASE_URL` in the dashboard (marked
-   `sync: false`, not committed) -> deploy.
-3. Once live, the board is at `<your-render-url>/board`.
+## Stack
+Python 3.12, FastAPI + Mangum, DynamoDB. No LLM key, deterministic CRUD
+only. Runs as a single Lambda function behind an API Gateway HTTP API —
+no server to patch, no separate database service to pay for. DynamoDB's
+25 RCU/25 WCU free-tier allowance is permanent (not a 12-month trial),
+so this is $0/month indefinitely at this app's scale, not just "usually
+cheap."
+
+## Infra (Terraform)
+Everything is defined in `terraform/main.tf`: the DynamoDB table, the
+Lambda function + its IAM role/policy, the API Gateway HTTP API + routes,
+and the CloudWatch log group. State is local (`terraform/*.tfstate`,
+gitignored — don't commit it, it's machine-specific and may contain
+sensitive values).
+
+To redeploy after a code change:
+```bash
+cd infra/board
+rm -rf build lambda.zip
+mkdir build
+pip install -r requirements.txt --target build \
+  --platform manylinux2014_x86_64 --implementation cp \
+  --python-version 3.12 --only-binary=:all: --upgrade -q
+cp -r app build/app
+cd build && powershell -Command "Compress-Archive -Path * -DestinationPath ..\lambda.zip -Force" && cd ..
+cd terraform
+terraform apply
+```
+The `--platform manylinux2014_x86_64` flags matter — installing without
+them on a non-Linux dev machine pulls Windows/macOS wheels for compiled
+deps like `pydantic-core`, which will fail at runtime on Lambda.
+
+To tear everything down: `cd terraform && terraform destroy`.
 
 ## Local dev
 ```bash
 pip install -r requirements.txt
-uvicorn app.main:app --reload
+TABLE_NAME=meridian-board-items uvicorn app.main:app --reload
 ```
-Then open `http://localhost:8000/board`.
+Needs AWS credentials in the environment (same as any boto3 app) pointed
+at an account with the `meridian-board-items` table. Then open
+`http://localhost:8000/board`.
